@@ -1,0 +1,49 @@
+# PostgreSQL local. Publicado SOLO en 127.0.0.1: nunca expuesto a la red ni a Internet.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cyclingcoach}
+      POSTGRES_USER: ${POSTGRES_USER:-cyclingcoach}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- Aplicación completa: docker compose --profile app up -d --build ---
+  api:
+    profiles: ["app"]
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=${POSTGRES_DB:-cyclingcoach};Username=${POSTGRES_USER:-cyclingcoach};Password=${POSTGRES_PASSWORD}"
+      Cors__AllowedOrigins__0: "http://localhost:8081"
+      # Ollama corre en tu PC (fuera de Docker); en Docker Desktop se llega a él por host.docker.internal.
+      Ollama__BaseUrl: "http://host.docker.internal:11434"
+      Backup__Directory: "/backups"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./backups:/backups:ro
+    ports:
+      - "127.0.0.1:5162:8080"
+  web:
+    profiles: ["app"]
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: "http://localhost:5162"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:80"
+volumes:
+  pgdata:

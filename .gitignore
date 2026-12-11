@@ -1,0 +1,13 @@
+node_modules/
+dist/
+bin/
+obj/
+logs/
+.env
+*.env.local
+data/
+backups/
+design-system/
+.vs/
+*.user
+.qa/
